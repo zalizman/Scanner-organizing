@@ -7,6 +7,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     tesseract-ocr-swe \
     tesseract-ocr-fin \
     tesseract-ocr-eng \
+    rclone \
     ca-certificates \
   && rm -rf /var/lib/apt/lists/*
 

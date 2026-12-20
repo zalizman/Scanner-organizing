@@ -119,6 +119,23 @@ test('Express-API:et tar emot PDF och backup med Bearer-token och avvisar ogilti
       headers: { Authorization: 'Bearer test-secret-token-123' },
     });
     assert.equal(dlRes.status, 200);
+
+    // Ladda ner hela arkivet som ZIP (PK\x03\x04-signatur)
+    const zipRes = await fetch(`${base}/api/backup-zip`, {
+      headers: { Authorization: 'Bearer test-secret-token-123' },
+    });
+    assert.equal(zipRes.status, 200);
+    const zipBytes = new Uint8Array(await zipRes.arrayBuffer());
+    assert.equal(zipBytes[0], 0x50); // 'P'
+    assert.equal(zipBytes[1], 0x4b); // 'K'
+
+    // Synkstatus utan rclone.conf -> googleConfigured: false
+    const syncSt = await fetch(`${base}/api/sync/status`, {
+      headers: { Authorization: 'Bearer test-secret-token-123' },
+    });
+    assert.equal(syncSt.status, 200);
+    const syncJson = await syncSt.json();
+    assert.equal(syncJson.googleConfigured, false);
   } finally {
     await new Promise(resolve => server.close(resolve));
     await rm(tempDir, { recursive: true, force: true });

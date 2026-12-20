@@ -83,7 +83,15 @@
       </div>
 
       <div id="tab-archive" class="card hidden">
-        <h2 style="margin-top:0;font-size:16px">Sorterade dokument</h2>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+          <h2 style="margin:0;font-size:16px">Sorterade dokument</h2>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <a id="zipDownloadBtn" class="ghost" style="text-decoration:none;font-weight:600" href="#">📦 Ladda ner allt (.zip)</a>
+            <button id="googleSyncBtn" class="ghost" style="font-weight:600" type="button">☁️ Synka Google Drive</button>
+          </div>
+        </div>
+        <div id="syncMsg"></div>
+        <div id="folderChips" style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0"></div>
         <div style="display:flex;gap:8px">
           <input id="searchInput" type="text" placeholder="Sök filnamn, kategori eller text i brevet..." />
           <button id="searchBtn" class="ghost" type="button">Sök</button>
@@ -187,14 +195,53 @@
         .replace(/"/g, '&quot;');
     }
 
+    let selectedFolder = '';
+
+    async function refreshSyncStatus() {
+      try {
+        const st = await api('/api/sync/status');
+        const btn = $('googleSyncBtn');
+        if (!st.googleConfigured) {
+          btn.textContent = '☁️ Google Drive (ej kopplad)';
+          btn.title = 'Kör rclone config på servern för att koppla Google Drive';
+        } else {
+          btn.textContent = '☁️ Synka Google Drive';
+          if (st.lastSyncAt) {
+            showMsg('syncMsg', true, `${st.lastSyncSummary} (${new Date(st.lastSyncAt).toLocaleString('sv-SE')})`);
+          }
+        }
+      } catch {
+        // ignorera
+      }
+    }
+
     async function refreshLists() {
       const q = $('searchInput').value.trim();
       const data = await api('/api/items' + (q ? '?q=' + encodeURIComponent(q) : ''));
       const tok = encodeURIComponent(getToken());
+      $('zipDownloadBtn').href = `/api/backup-zip?token=${tok}`;
 
-      $('scansList').innerHTML = data.scans.length === 0
+      const counts = new Map();
+      for (const s of data.scans) {
+        counts.set(s.category, (counts.get(s.category) || 0) + 1);
+      }
+      if (selectedFolder && !counts.has(selectedFolder)) selectedFolder = '';
+
+      const folders = Array.from(counts.keys()).sort((a, b) => a.localeCompare(b, 'sv'));
+      $('folderChips').innerHTML = data.scans.length === 0
+        ? ''
+        : [
+            `<button type="button" class="tab ${selectedFolder === '' ? 'active' : ''}" style="padding:5px 10px;font-size:12px" onclick="pickFolder('')">Alla (${data.scans.length})</button>`,
+            ...folders.map(f => `<button type="button" class="tab ${selectedFolder === f ? 'active' : ''}" style="padding:5px 10px;font-size:12px" onclick="pickFolder('${esc(f)}')">📁 ${esc(f)} (${counts.get(f)})</button>`),
+          ].join('');
+
+      const visibleScans = selectedFolder
+        ? data.scans.filter(s => s.category === selectedFolder)
+        : data.scans;
+
+      $('scansList').innerHTML = visibleScans.length === 0
         ? '<p class="muted" style="margin-top:12px">Inga sorterade PDF:er ännu.</p>'
-        : data.scans.map(s => `
+        : visibleScans.map(s => `
           <div class="item" style="flex-direction:column;align-items:stretch">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
               <div style="min-width:0;flex:1">
@@ -329,7 +376,28 @@
       }
     };
 
+    window.pickFolder = folder => {
+      selectedFolder = folder;
+      refreshLists();
+    };
+
+    $('googleSyncBtn').onclick = async () => {
+      const btn = $('googleSyncBtn');
+      btn.disabled = true;
+      btn.textContent = '☁️ Synkar...';
+      try {
+        const res = await api('/api/sync/google', { method: 'POST' });
+        showMsg('syncMsg', true, `${res.lastSyncSummary} (${new Date(res.lastSyncAt).toLocaleString('sv-SE')})`);
+      } catch (e) {
+        showMsg('syncMsg', false, e.message);
+      } finally {
+        btn.disabled = false;
+        await refreshSyncStatus();
+      }
+    };
+
     tryUnlock();
+    if (getToken()) refreshSyncStatus();
   </script>
 </body>
 </html>

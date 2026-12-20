@@ -1,9 +1,13 @@
+import { execFile } from 'node:child_process';
 import { timingSafeEqual } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import archiver from 'archiver';
 import Busboy from 'busboy';
 import express from 'express';
-import { classifyDocumentText, extractDocumentDate } from './classifier.js';
+import { classifyDocumentText, extractDocumentDate, toLocalIsoDate } from './classifier.js';
 import { extractTextFromPdfBuffer } from './ocr.js';
 import {
   deleteArchiveItem,
@@ -302,6 +306,79 @@ export function createApp(dataDir = process.env.DATA_DIR || './data') {
       res.json({ ok: true, rules: saved });
     } catch (err) {
       res.status(500).json({ ok: false, error: err.message });
+    }
+  });
+
+  // Ladda ner hela arkivet (PDF:er + backuper + regler) som en ZIP-fil (t.ex. till iCloud Drive)
+  app.get('/api/backup-zip', requireAuth, async (_req, res) => {
+    try {
+      await ensureDataDirs(dirs);
+      const fileName = `scanner-arkiv-${toLocalIsoDate()}.zip`;
+      res.setHeader('Content-Type', 'application/zip');
+      res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+
+      const archive = archiver('zip', { zlib: { level: 6 } });
+      archive.on('error', err => {
+        if (!res.headersSent) res.status(500).json({ ok: false, error: err.message });
+      });
+      archive.pipe(res);
+      archive.glob('**/*', {
+        cwd: dirs.root,
+        ignore: ['rclone.conf'],
+        dot: false,
+      });
+      await archive.finalize();
+    } catch (err) {
+      if (!res.headersSent) {
+        res.status(500).json({ ok: false, error: err.message });
+      }
+    }
+  });
+
+  const execFileAsync = promisify(execFile);
+  let lastSync = { at: null, summary: null };
+
+  app.get('/api/sync/status', requireAuth, (_req, res) => {
+    const rcloneConf = join(dirs.root, 'rclone.conf');
+    res.json({
+      ok: true,
+      googleConfigured: existsSync(rcloneConf),
+      lastSyncAt: lastSync.at,
+      lastSyncSummary: lastSync.summary,
+    });
+  });
+
+  app.post('/api/sync/google', requireAuth, async (_req, res) => {
+    const rcloneConf = join(dirs.root, 'rclone.conf');
+    if (!existsSync(rcloneConf)) {
+      return res.status(400).json({
+        ok: false,
+        error: 'Google Drive (rclone.conf) är inte kopplad i ./data/rclone.conf ännu.',
+      });
+    }
+
+    try {
+      await ensureDataDirs(dirs);
+      await execFileAsync(
+        'rclone',
+        ['copy', dirs.post, 'gdrive:Post-Arkiv/Post', '--config', rcloneConf],
+        { timeout: 120_000 }
+      );
+      await execFileAsync(
+        'rclone',
+        ['copy', dirs.backups, 'gdrive:Post-Arkiv/App-Backuper', '--config', rcloneConf],
+        { timeout: 120_000 }
+      );
+      lastSync = {
+        at: new Date().toISOString(),
+        summary: 'Synkad till Google Drive (Post-Arkiv)',
+      };
+      res.json({ ok: true, lastSyncAt: lastSync.at, lastSyncSummary: lastSync.summary });
+    } catch (err) {
+      res.status(500).json({
+        ok: false,
+        error: err?.stderr?.trim() || err.message || 'Synk till Google Drive misslyckades.',
+      });
     }
   });
 
