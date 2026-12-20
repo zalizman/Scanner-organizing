@@ -99,6 +99,26 @@ test('Express-API:et tar emot PDF och backup med Bearer-token och avvisar ogilti
     const listJson = await listRes.json();
     assert.equal(listJson.scans.length, 1);
     assert.equal(listJson.backups.length, 1);
+
+    // Ändra kategori, datum och notering -> ska flytta filen och uppdatera sökväg
+    const patchRes = await fetch(`${base}/api/items/scan/${scanJson.item.id}`, {
+      method: 'PATCH',
+      headers: {
+        Authorization: 'Bearer test-secret-token-123',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ category: 'Bil', documentDate: '2025-05-10', note: 'Besiktning' }),
+    });
+    assert.equal(patchRes.status, 200);
+    const patchJson = await patchRes.json();
+    assert.equal(patchJson.item.folderPath, 'post/Bil/2025');
+    assert.equal(patchJson.item.fileName, '2025-05-10_Bil_Besiktning.pdf');
+
+    // Filen ska gå att ladda ner från den nya platsen
+    const dlRes = await fetch(`${base}/api/download/scan/${scanJson.item.id}`, {
+      headers: { Authorization: 'Bearer test-secret-token-123' },
+    });
+    assert.equal(dlRes.status, 200);
   } finally {
     await new Promise(resolve => server.close(resolve));
     await rm(tempDir, { recursive: true, force: true });

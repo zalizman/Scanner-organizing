@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, stat, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
 import {
   DEFAULT_RULES,
@@ -209,4 +209,52 @@ export async function deleteArchiveItem(dirs, type, id) {
     return true;
   }
   return false;
+}
+
+export async function updateArchivedScan(dirs, id, { category, documentDate, note }) {
+  const index = await readIndex(dirs);
+  const pos = index.scans.findIndex(s => s.id === id);
+  if (pos === -1) return null;
+
+  const existing = index.scans[pos];
+  const nextCategory = category !== undefined && String(category).trim()
+    ? String(category).trim()
+    : existing.category;
+  const nextDate = documentDate !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(String(documentDate).trim())
+    ? String(documentDate).trim()
+    : existing.documentDate;
+  const nextNote = note !== undefined ? String(note).trim() : (existing.note ?? '');
+
+  const built = buildArchivePath({
+    category: nextCategory,
+    documentDate: nextDate,
+    note: nextNote,
+  });
+
+  const oldFullPath = assertInside(dirs.post, join(dirs.post, existing.relativePath));
+  const targetDir = assertInside(dirs.post, join(dirs.post, built.relativeDir));
+  await mkdir(targetDir, { recursive: true });
+
+  const targetRelative = `${built.relativeDir}/${built.fileName}`;
+  let finalFileName = built.fileName;
+  if (targetRelative !== existing.relativePath) {
+    finalFileName = await uniqueFilePath(targetDir, built.fileName);
+    const newFullPath = assertInside(dirs.post, join(targetDir, finalFileName));
+    await rename(oldFullPath, newFullPath);
+  }
+
+  const updated = {
+    ...existing,
+    category: built.category,
+    documentDate: built.documentDate,
+    note: nextNote || undefined,
+    folderPath: `post/${built.relativeDir}`,
+    fileName: finalFileName,
+    relativePath: `${built.relativeDir}/${finalFileName}`,
+    updatedAt: new Date().toISOString(),
+  };
+
+  index.scans[pos] = updated;
+  await writeIndex(dirs, index);
+  return updated;
 }

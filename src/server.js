@@ -14,6 +14,7 @@ import {
   resolveDownloadFile,
   saveAppBackup,
   saveArchivedScan,
+  updateArchivedScan,
   writeRules,
 } from './storage.js';
 
@@ -260,6 +261,21 @@ export function createApp(dataDir = process.env.DATA_DIR || './data') {
       res.sendFile(found.fullPath);
     } catch {
       res.status(404).json({ ok: false, error: 'Filen kunde inte läsas.' });
+    }
+  });
+
+  // Ändra kategori, datum eller notering på sparad PDF (flyttar filen till rätt mapp)
+  app.patch('/api/items/scan/:id', requireAuth, express.json({ limit: '64kb' }), async (req, res) => {
+    try {
+      const updated = await updateArchivedScan(dirs, req.params.id, {
+        category: req.body?.category,
+        documentDate: req.body?.documentDate,
+        note: req.body?.note,
+      });
+      if (!updated) return res.status(404).json({ ok: false, error: 'Posten hittades inte.' });
+      res.json({ ok: true, item: updated });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err.message });
     }
   });
 

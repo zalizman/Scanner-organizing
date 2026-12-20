@@ -179,6 +179,14 @@
       };
     });
 
+    function esc(s) {
+      return String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
     async function refreshLists() {
       const q = $('searchInput').value.trim();
       const data = await api('/api/items' + (q ? '?q=' + encodeURIComponent(q) : ''));
@@ -187,14 +195,35 @@
       $('scansList').innerHTML = data.scans.length === 0
         ? '<p class="muted" style="margin-top:12px">Inga sorterade PDF:er ännu.</p>'
         : data.scans.map(s => `
-          <div class="item">
-            <div style="min-width:0;flex:1">
-              <div><strong>${s.fileName}</strong> <span class="badge">${s.category}</span></div>
-              <div class="muted">${s.folderPath} · ${formatBytes(s.sizeBytes)} · OCR: ${s.ocrMethod}${s.matchedKeyword ? ' (' + s.matchedKeyword + ')' : ''}</div>
+          <div class="item" style="flex-direction:column;align-items:stretch">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
+              <div style="min-width:0;flex:1">
+                <div><strong>${esc(s.fileName)}</strong> <span class="badge">${esc(s.category)}</span></div>
+                <div class="muted">${esc(s.folderPath)} · ${formatBytes(s.sizeBytes)} · OCR: ${esc(s.ocrMethod)}${s.matchedKeyword ? ' (' + esc(s.matchedKeyword) + ')' : ''}</div>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <a class="ghost" style="text-decoration:none" target="_blank" href="/api/download/scan/${s.id}?token=${tok}">Öppna</a>
+                <button class="ghost" type="button" onclick="toggleEdit('${s.id}')">Ändra</button>
+                <button class="danger" type="button" onclick="delItem('scan','${s.id}')">Ta bort</button>
+              </div>
             </div>
-            <div style="display:flex;gap:6px">
-              <a class="ghost" style="text-decoration:none" target="_blank" href="/api/download/scan/${s.id}?token=${tok}">Öppna</a>
-              <button class="danger" type="button" onclick="delItem('scan','${s.id}')">Ta bort</button>
+            <div id="edit-${s.id}" class="hidden" style="border-top:1px solid #e2e8f0;padding-top:10px;margin-top:4px">
+              <div class="row">
+                <div>
+                  <label for="cat-${s.id}" style="margin-top:0">Kategori (mapp)</label>
+                  <input id="cat-${s.id}" type="text" value="${esc(s.category)}" />
+                </div>
+                <div>
+                  <label for="date-${s.id}" style="margin-top:0">Datum</label>
+                  <input id="date-${s.id}" type="date" value="${esc(s.documentDate)}" />
+                </div>
+              </div>
+              <label for="note-${s.id}">Notering i filnamn</label>
+              <input id="note-${s.id}" type="text" value="${esc(s.note || '')}" placeholder="Valfri notering..." />
+              <div style="display:flex;gap:8px;margin-top:10px">
+                <button class="primary" type="button" onclick="saveScanEdit('${s.id}')">Spara &amp; flytta</button>
+                <button class="ghost" type="button" onclick="toggleEdit('${s.id}')">Avbryt</button>
+              </div>
             </div>
           </div>
         `).join('');
@@ -204,8 +233,8 @@
         : data.backups.map(b => `
           <div class="item">
             <div>
-              <div><strong>${b.fileName}</strong> <span class="badge">${b.profileName}</span></div>
-              <div class="muted">${b.folderPath} · ${formatBytes(b.sizeBytes)}</div>
+              <div><strong>${esc(b.fileName)}</strong> <span class="badge">${esc(b.profileName)}</span></div>
+              <div class="muted">${esc(b.folderPath)} · ${formatBytes(b.sizeBytes)}</div>
             </div>
             <div style="display:flex;gap:6px">
               <a class="ghost" style="text-decoration:none" href="/api/download/backup/${b.id}?token=${tok}">Ladda ner</a>
@@ -214,6 +243,27 @@
           </div>
         `).join('');
     }
+
+    window.toggleEdit = id => {
+      const el = $('edit-' + id);
+      if (el) el.classList.toggle('hidden');
+    };
+
+    window.saveScanEdit = async id => {
+      const category = $('cat-' + id).value.trim();
+      const documentDate = $('date-' + id).value;
+      const note = $('note-' + id).value.trim();
+      try {
+        await api(`/api/items/scan/${id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ category, documentDate, note }),
+        });
+        await refreshLists();
+      } catch (e) {
+        alert(e.message);
+      }
+    };
 
     window.delItem = async (type, id) => {
       if (!confirm('Ta bort filen från servern?')) return;
