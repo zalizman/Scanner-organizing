@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Post &amp; Backup — Serverhörn</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #f8fafc; color: #0f172a; }
+    header { background: #1e293b; color: #fff; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    header h1 { margin: 0; font-size: 17px; }
+    main { max-width: 820px; margin: 18px auto; padding: 0 14px 40px; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px; margin-bottom: 14px; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+    .tab { border: 1px solid #cbd5e1; background: #fff; padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 14px; }
+    .tab.active { background: #4f46e5; color: #fff; border-color: #4f46e5; }
+    label { display: block; font-size: 13px; font-weight: 600; margin: 10px 0 4px; color: #334155; }
+    input[type="text"], input[type="password"], input[type="date"], textarea {
+      width: 100%; box-sizing: border-box; padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 7px; font-size: 14px;
+    }
+    button.primary { background: #4f46e5; color: #fff; border: 0; border-radius: 8px; padding: 10px 16px; font-weight: 600; cursor: pointer; font-size: 14px; }
+    button.primary:disabled { opacity: 0.55; cursor: default; }
+    button.ghost { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; border-radius: 7px; padding: 6px 10px; cursor: pointer; font-size: 12px; }
+    button.danger { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; border-radius: 7px; padding: 6px 10px; cursor: pointer; font-size: 12px; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 560px) { .row { grid-template-columns: 1fr; } }
+    .item { border: 1px solid #e2e8f0; border-radius: 8px; padding: 11px; margin-top: 8px; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+    .badge { display: inline-block; background: #e0e7ff; color: #3730a3; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; }
+    .muted { color: #64748b; font-size: 12px; }
+    .msg { padding: 10px 12px; border-radius: 8px; margin-top: 10px; font-size: 13px; }
+    .msg.ok { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; }
+    .msg.err { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>📁 Post &amp; Backup — Serverhörn</h1>
+    <button id="logoutBtn" class="ghost hidden" type="button">Logga ut</button>
+  </header>
+
+  <main>
+    <section id="loginCard" class="card">
+      <h2 style="margin-top:0;font-size:16px">Logga in med din API-nyckel</h2>
+      <p class="muted">Nyckeln du satte som <code>API_TOKEN</code> i <code>.env</code> på servern.</p>
+      <label for="tokenInput">API-nyckel</label>
+      <input id="tokenInput" type="password" placeholder="Klistra in API_TOKEN..." />
+      <div style="margin-top:12px">
+        <button id="loginBtn" class="primary" type="button">Öppna</button>
+      </div>
+      <div id="loginMsg"></div>
+    </section>
+
+    <section id="appSection" class="hidden">
+      <div class="tabs">
+        <button class="tab active" data-tab="upload">Skicka &amp; Sortera PDF</button>
+        <button class="tab" data-tab="archive">Arkiv &amp; Sök</button>
+        <button class="tab" data-tab="backups">App-backuper</button>
+        <button class="tab" data-tab="rules">OCR-regler</button>
+      </div>
+
+      <div id="tab-upload" class="card">
+        <h2 style="margin-top:0;font-size:16px">Skicka in PDF för automatisk sortering</h2>
+        <p class="muted">Lämna kategori/datum tomt så läser servern texten i PDF:en (OCR) och väljer mapp själv.</p>
+        <label for="pdfFile">Välj PDF</label>
+        <input id="pdfFile" type="file" accept="application/pdf,.pdf" />
+        <div class="row">
+          <div>
+            <label for="pdfCat">Kategori (valfritt)</label>
+            <input id="pdfCat" type="text" placeholder="Auto via OCR (t.ex. Vero.fi)" />
+          </div>
+          <div>
+            <label for="pdfDate">Datum (valfritt)</label>
+            <input id="pdfDate" type="date" />
+          </div>
+        </div>
+        <label for="pdfNote">Notering i filnamn (valfritt)</label>
+        <input id="pdfNote" type="text" placeholder="t.ex. Förhandsbesked" />
+        <div style="margin-top:12px">
+          <button id="sendPdfBtn" class="primary" type="button">Skicka &amp; sortera</button>
+        </div>
+        <div id="uploadMsg"></div>
+      </div>
+
+      <div id="tab-archive" class="card hidden">
+        <h2 style="margin-top:0;font-size:16px">Sorterade dokument</h2>
+        <div style="display:flex;gap:8px">
+          <input id="searchInput" type="text" placeholder="Sök filnamn, kategori eller text i brevet..." />
+          <button id="searchBtn" class="ghost" type="button">Sök</button>
+        </div>
+        <div id="scansList"></div>
+      </div>
+
+      <div id="tab-backups" class="card hidden">
+        <h2 style="margin-top:0;font-size:16px">Backuper från certifikat-app</h2>
+        <label for="backupFile">Ladda upp backup-*.json manuellt</label>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <input id="backupFile" type="file" accept=".json,application/json" />
+          <button id="sendBackupBtn" class="primary" type="button">Spara backup</button>
+        </div>
+        <div id="backupMsg"></div>
+        <div id="backupsList" style="margin-top:12px"></div>
+      </div>
+
+      <div id="tab-rules" class="card hidden">
+        <h2 style="margin-top:0;font-size:16px">Automatiska OCR-regler (rules.json)</h2>
+        <p class="muted">Servern letar efter nyckelorden i PDF:en och lägger filen i motsvarande kategori-mapp.</p>
+        <textarea id="rulesJson" rows="12" style="font-family:monospace;font-size:12px"></textarea>
+        <div style="margin-top:10px;display:flex;gap:8px">
+          <button id="saveRulesBtn" class="primary" type="button">Spara regler</button>
+        </div>
+        <div id="rulesMsg"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const TOKEN_KEY = 'scanner_horn_token';
+    const $ = id => document.getElementById(id);
+    const getToken = () => localStorage.getItem(TOKEN_KEY) || '';
+
+    async function api(path, opts = {}) {
+      const headers = new Headers(opts.headers || {});
+      headers.set('Authorization', 'Bearer ' + getToken());
+      const res = await fetch(path, { ...opts, headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || ('Fel ' + res.status));
+      return data;
+    }
+
+    function showMsg(elId, ok, text) {
+      $(elId).innerHTML = `<div class="msg ${ok ? 'ok' : 'err'}">${text}</div>`;
+    }
+
+    function formatBytes(b) {
+      if (b < 1024) return b + ' B';
+      if (b < 1048576) return Math.round(b / 1024) + ' kB';
+      return (b / 1048576).toFixed(1) + ' MB';
+    }
+
+    async function tryUnlock() {
+      if (!getToken()) return;
+      try {
+        await api('/api/ping');
+        $('loginCard').classList.add('hidden');
+        $('appSection').classList.remove('hidden');
+        $('logoutBtn').classList.remove('hidden');
+        await refreshLists();
+        await loadRules();
+      } catch {
+        localStorage.removeItem(TOKEN_KEY);
+      }
+    }
+
+    $('loginBtn').onclick = async () => {
+      const tok = $('tokenInput').value.trim();
+      if (!tok) return;
+      localStorage.setItem(TOKEN_KEY, tok);
+      try {
+        await tryUnlock();
+      } catch (e) {
+        showMsg('loginMsg', false, e.message);
+      }
+    };
+
+    $('logoutBtn').onclick = () => {
+      localStorage.removeItem(TOKEN_KEY);
+      location.reload();
+    };
+
+    document.querySelectorAll('.tab').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const target = btn.dataset.tab;
+        ['upload', 'archive', 'backups', 'rules'].forEach(t => {
+          $('tab-' + t).classList.toggle('hidden', t !== target);
+        });
+      };
+    });
+
+    async function refreshLists() {
+      const q = $('searchInput').value.trim();
+      const data = await api('/api/items' + (q ? '?q=' + encodeURIComponent(q) : ''));
+      const tok = encodeURIComponent(getToken());
+
+      $('scansList').innerHTML = data.scans.length === 0
+        ? '<p class="muted" style="margin-top:12px">Inga sorterade PDF:er ännu.</p>'
+        : data.scans.map(s => `
+          <div class="item">
+            <div style="min-width:0;flex:1">
+              <div><strong>${s.fileName}</strong> <span class="badge">${s.category}</span></div>
+              <div class="muted">${s.folderPath} · ${formatBytes(s.sizeBytes)} · OCR: ${s.ocrMethod}${s.matchedKeyword ? ' (' + s.matchedKeyword + ')' : ''}</div>
+            </div>
+            <div style="display:flex;gap:6px">
+              <a class="ghost" style="text-decoration:none" target="_blank" href="/api/download/scan/${s.id}?token=${tok}">Öppna</a>
+              <button class="danger" type="button" onclick="delItem('scan','${s.id}')">Ta bort</button>
+            </div>
+          </div>
+        `).join('');
+
+      $('backupsList').innerHTML = data.backups.length === 0
+        ? '<p class="muted">Inga sparade backuper ännu.</p>'
+        : data.backups.map(b => `
+          <div class="item">
+            <div>
+              <div><strong>${b.fileName}</strong> <span class="badge">${b.profileName}</span></div>
+              <div class="muted">${b.folderPath} · ${formatBytes(b.sizeBytes)}</div>
+            </div>
+            <div style="display:flex;gap:6px">
+              <a class="ghost" style="text-decoration:none" href="/api/download/backup/${b.id}?token=${tok}">Ladda ner</a>
+              <button class="danger" type="button" onclick="delItem('backup','${b.id}')">Ta bort</button>
+            </div>
+          </div>
+        `).join('');
+    }
+
+    window.delItem = async (type, id) => {
+      if (!confirm('Ta bort filen från servern?')) return;
+      await api(`/api/items/${type}/${id}`, { method: 'DELETE' });
+      await refreshLists();
+    };
+
+    $('searchBtn').onclick = refreshLists;
+
+    $('sendPdfBtn').onclick = async () => {
+      const file = $('pdfFile').files[0];
+      if (!file) return showMsg('uploadMsg', false, 'Välj en PDF-fil först.');
+      $('sendPdfBtn').disabled = true;
+      try {
+        const fd = new FormData();
+        fd.append('file', file);
+        if ($('pdfCat').value.trim()) fd.append('category', $('pdfCat').value.trim());
+        if ($('pdfDate').value) fd.append('date', $('pdfDate').value);
+        if ($('pdfNote').value.trim()) fd.append('note', $('pdfNote').value.trim());
+        const res = await api('/api/scan', { method: 'POST', body: fd });
+        showMsg('uploadMsg', true, `Sparad i <strong>${res.item.folderPath}/${res.item.fileName}</strong>`);
+        $('pdfFile').value = '';
+        await refreshLists();
+      } catch (e) {
+        showMsg('uploadMsg', false, e.message);
+      } finally {
+        $('sendPdfBtn').disabled = false;
+      }
+    };
+
+    $('sendBackupBtn').onclick = async () => {
+      const file = $('backupFile').files[0];
+      if (!file) return showMsg('backupMsg', false, 'Välj en backup-*.json först.');
+      const fd = new FormData();
+      fd.append('file', file);
+      try {
+        const res = await api('/api/backup', { method: 'POST', body: fd });
+        showMsg('backupMsg', true, `Backup sparad: <strong>${res.item.folderPath}/${res.item.fileName}</strong>`);
+        $('backupFile').value = '';
+        await refreshLists();
+      } catch (e) {
+        showMsg('backupMsg', false, e.message);
+      }
+    };
+
+    async function loadRules() {
+      const res = await api('/api/rules');
+      $('rulesJson').value = JSON.stringify(res.rules, null, 2);
+    }
+
+    $('saveRulesBtn').onclick = async () => {
+      try {
+        const rules = JSON.parse($('rulesJson').value);
+        const res = await api('/api/rules', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ rules }),
+        });
+        $('rulesJson').value = JSON.stringify(res.rules, null, 2);
+        showMsg('rulesMsg', true, 'Reglerna sparades.');
+      } catch (e) {
+        showMsg('rulesMsg', false, e.message);
+      }
+    };
+
+    tryUnlock();
+  </script>
+</body>
+</html>
