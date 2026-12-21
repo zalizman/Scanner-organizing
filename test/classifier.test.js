@@ -21,6 +21,18 @@ test('classifyDocumentText hittar rätt kategori på svenska/finska brev', () =>
   const bil = classifyDocumentText('Traficom besiktning och fordonsskatt', DEFAULT_RULES);
   assert.equal(bil.category, 'Bil');
 
+  const husAea = classifyDocumentText('Faktura från ÅEA Tornvägen 4 Hammarlands kommun', DEFAULT_RULES);
+  assert.equal(husAea.category, 'Hus');
+
+  const husMise = classifyDocumentText('Renhållningen MISE avfallsavgift', DEFAULT_RULES);
+  assert.equal(husMise.category, 'Hus');
+
+  const omsen = classifyDocumentText('Ålands Ömsesidiga Försäkringsbolag Ömsen', DEFAULT_RULES);
+  assert.equal(omsen.category, 'Försäkring');
+
+  const sonera = classifyDocumentText('Telia Sonera bredband faktura', DEFAULT_RULES);
+  assert.equal(sonera.category, 'Abonnemang');
+
   const unknown = classifyDocumentText('Hej hej helt okänt brev', DEFAULT_RULES);
   assert.equal(unknown.category, 'Övrigt');
 });

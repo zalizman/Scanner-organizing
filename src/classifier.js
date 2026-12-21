@@ -7,15 +7,41 @@ export const DEFAULT_RULES = [
   },
   {
     category: 'ÅHS',
-    keywords: ['åhs', 'ålands hälso', 'hälsocentral', 'sjukvård', 'recept', 'laboratorie', 'provtagning'],
+    keywords: ['åhs', 'ålands hälso', 'hälsocentral', 'sjukvård', 'recept', 'laboratorie', 'provtagning', 'tandvård'],
+  },
+  {
+    category: 'FPA / F-kassan',
+    keywords: ['fpa', 'kela', 'folkpensionsanstalten', 'försäkringskassan', 'sjukdagpenning', 'barnbidrag'],
+  },
+  {
+    category: 'Försäkring',
+    keywords: ['ömsen', 'ålands ömsesidiga', 'försäkring', 'försäkringsbrev', 'lokaltapiola', 'folksam', 'if skadeförsäkring'],
+  },
+  {
+    category: 'Hus',
+    keywords: [
+      'åea',
+      'ålands elandelslag',
+      'elräkning',
+      'elfaktura',
+      'elöverföring',
+      'renhållningen',
+      'mise',
+      'tornvägen',
+      'hammarlands kommun',
+      'vattenavgift',
+      'fastighetsskatt',
+      'hemförsäkring',
+      'sotning',
+    ],
+  },
+  {
+    category: 'Abonnemang',
+    keywords: ['sonera', 'telia', 'alcom', 'ålcom', 'ålands telefon', 'elisa', 'dna', 'bredband', 'mobilfaktura'],
   },
   {
     category: 'Bil',
     keywords: ['traficom', 'besiktning', 'motorfordon', 'fordonsskatt', 'bilförsäkring', 'bilverkstad', 'registerutdrag'],
-  },
-  {
-    category: 'Hus',
-    keywords: ['elräkning', 'ålands elandelslag', 'vattenavgift', 'fastighetsskatt', 'sophämtning', 'mise', 'hemförsäkring'],
   },
   {
     category: 'Båt',
