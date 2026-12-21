@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
 import {
   DEFAULT_RULES,
@@ -91,9 +91,39 @@ async function uniqueFilePath(targetDir, fileName) {
   return candidate;
 }
 
+/**
+ * Hittar befintlig mapp i ./data/post/ eller regel i rules.json med samma namn (skiftlägesokänsligt),
+ * så "åhs" och "ÅHS" alltid hamnar i samma mapp i stället för att skapa dubbletter.
+ */
+async function resolveCanonicalCategory(dirs, rawCategory) {
+  const cleaned = sanitizeFolderSegment(rawCategory, 'Övrigt');
+  const needle = cleaned.toLocaleLowerCase('sv');
+
+  try {
+    const entries = await readdir(dirs.post, { withFileTypes: true });
+    for (const ent of entries) {
+      if (ent.isDirectory() && ent.name.toLocaleLowerCase('sv') === needle) {
+        return ent.name;
+      }
+    }
+  } catch {
+    // ignorera
+  }
+
+  const rules = await readRules(dirs);
+  for (const rule of rules) {
+    const cat = sanitizeFolderSegment(rule?.category, '');
+    if (cat && cat.toLocaleLowerCase('sv') === needle) {
+      return cat;
+    }
+  }
+  return cleaned;
+}
+
 export async function saveArchivedScan(dirs, { category, documentDate, note, pdfBuffer, ocrText, ocrMethod, matchedKeyword }) {
   await ensureDataDirs(dirs);
-  const built = buildArchivePath({ category, documentDate, note });
+  const canonicalCategory = await resolveCanonicalCategory(dirs, category);
+  const built = buildArchivePath({ category: canonicalCategory, documentDate, note });
   const targetDir = assertInside(dirs.post, join(dirs.post, built.relativeDir));
   await mkdir(targetDir, { recursive: true });
 
@@ -217,9 +247,10 @@ export async function updateArchivedScan(dirs, id, { category, documentDate, not
   if (pos === -1) return null;
 
   const existing = index.scans[pos];
-  const nextCategory = category !== undefined && String(category).trim()
+  const rawNextCategory = category !== undefined && String(category).trim()
     ? String(category).trim()
     : existing.category;
+  const nextCategory = await resolveCanonicalCategory(dirs, rawNextCategory);
   const nextDate = documentDate !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(String(documentDate).trim())
     ? String(documentDate).trim()
     : existing.documentDate;

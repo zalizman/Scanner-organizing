@@ -148,6 +148,20 @@ test('Express-API:et tar emot PDF och backup med Bearer-token och avvisar ogilti
     assert.equal(syncSt.status, 200);
     const syncJson = await syncSt.json();
     assert.equal(syncJson.googleConfigured, false);
+
+    // Skiftlägesokänslig mappmatchning: "åhs" ska hamna i "ÅHS" (från rules.json / befintlig mapp)
+    const ahsRes = await fetch(`${base}/api/scan?category=${encodeURIComponent('åhs')}&date=2026-12-21`, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer test-secret-token-123',
+        'Content-Type': 'application/pdf',
+      },
+      body: fakePdf,
+    });
+    assert.equal(ahsRes.status, 201);
+    const ahsJson = await ahsRes.json();
+    assert.equal(ahsJson.item.category, 'ÅHS');
+    assert.equal(ahsJson.item.folderPath, 'post/ÅHS/2026');
   } finally {
     await new Promise(resolve => server.close(resolve));
     await rm(tempDir, { recursive: true, force: true });
