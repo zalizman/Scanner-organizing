@@ -146,7 +146,7 @@
       return (b / 1048576).toFixed(1) + ' MB';
     }
 
-    async function tryUnlock() {
+    async function tryUnlock(showErrors = false) {
       if (!getToken()) return;
       try {
         await api('/api/ping');
@@ -155,17 +155,18 @@
         $('logoutBtn').classList.remove('hidden');
         await refreshLists();
         await loadRules();
-      } catch {
+      } catch (err) {
         localStorage.removeItem(TOKEN_KEY);
+        if (showErrors) throw err;
       }
     }
 
     $('loginBtn').onclick = async () => {
-      const tok = $('tokenInput').value.trim();
-      if (!tok) return;
+      const tok = $('tokenInput').value.trim().replace(/^API_TOKEN\s*=\s*/i, '');
+      if (!tok) return showMsg('loginMsg', false, 'Klistra in din API-nyckel först.');
       localStorage.setItem(TOKEN_KEY, tok);
       try {
-        await tryUnlock();
+        await tryUnlock(true);
       } catch (e) {
         showMsg('loginMsg', false, e.message);
       }
