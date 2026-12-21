@@ -109,6 +109,15 @@ export function createApp(dataDir = process.env.DATA_DIR || './data') {
   const app = express();
 
   app.disable('x-powered-by');
+  app.use((req, res, next) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, PUT, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-API-Key, X-File-Name');
+    if (req.method === 'OPTIONS') {
+      return res.sendStatus(204);
+    }
+    next();
+  });
   app.use(express.static(join(__dirname, '..', 'public')));
 
   app.get('/health', (_req, res) => {
